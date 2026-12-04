@@ -73,11 +73,11 @@ val angleFromAtan2 =
 ## Platforms
 
 - JVM (including Android)
-- macOS (x64, arm64)
+- macOS (arm64)
 - iOS (SimulatorArm64, X64, Arm64)
 - Linux (x64, arm64)
-- watchOS (SimulatorArm64, X64, Arm32, Arm64, DeviceArm64)
-- tvOS (SimulatorArm64, X64, Arm64)
+- watchOS (SimulatorArm64, Arm32, Arm64, DeviceArm64)
+- tvOS (SimulatorArm64, Arm64)
 - Android Native (X64, X86, Arm64, Arm32)
 - Windows (mingwX64)
 - JavaScript (Browser, Node.js)
