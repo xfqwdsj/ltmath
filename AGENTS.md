@@ -5,9 +5,9 @@ build, test and publication contracts.
 
 ## Project
 
-`ltmath` publishes the Kotlin Multiplatform library `top.ltfan.math:math`. The `math` module contains
-the angle API and compiles for JVM, Apple, Linux, Android Native, MinGW, JavaScript and WebAssembly
-targets.
+`ltmath` publishes the Kotlin Multiplatform library `top.ltfan.math:math`. The `math` module provides
+APIs for angles, curves, planar geometry, color math, and numeric interpolation. It compiles for JVM,
+Apple, Linux, Android Native, MinGW, JavaScript, and WebAssembly targets.
 
 The root project owns cross-module verification and publication entry points. The module build owns
 target declarations, the JVM toolchain and publication metadata. Dependency versions belong in

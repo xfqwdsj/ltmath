@@ -1,248 +1,293 @@
 package top.ltfan.math
 
-import kotlin.math.*
+import kotlin.jvm.JvmInline
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
 
-/** Represents an angle in either degrees or radians. */
-public sealed class Angle : Comparable<Angle> {
-    /**
-     * Represents an angle in degrees.
-     *
-     * @property value The angle value in degrees.
-     */
-    @ConsistentCopyVisibility
-    public data class Degrees internal constructor(val value: Double) : Angle() {
-        /** Constructs a [Degrees] instance from a [Number]. */
-        internal constructor(value: Number) : this(value.toDouble())
-
-        /** Converts this angle to radians. */
-        public fun toRadians(): Radians = Radians(value * (PI / 180))
-    }
-
-    /**
-     * Represents an angle in radians.
-     *
-     * @property value The angle value in radians.
-     */
-    @ConsistentCopyVisibility
-    public data class Radians internal constructor(val value: Double) : Angle() {
-        /** Constructs a [Radians] instance from a [Number]. */
-        internal constructor(value: Number) : this(value.toDouble())
-
-        /** Converts this angle to degrees. */
-        public fun toDegrees(): Degrees = Degrees(value * (180 / PI))
-    }
-
-    /** Returns the angle's value in degrees. */
+/**
+ * A finite, signed angular measurement that preserves complete turns.
+ *
+ * @property radians Stores the signed angle in radians.
+ */
+@JvmInline
+public value class Angle private constructor(public val radians: Double) : Comparable<Angle> {
+    /** Expresses the signed angle in degrees. */
     public val degrees: Double
-        inline get() =
-            when (this) {
-                is Degrees -> this
-                is Radians -> toDegrees()
-            }.value
+        inline get() = radians * (180.0 / PI)
 
-    /** Returns the angle's value in radians. */
-    public val radians: Double
-        inline get() =
-            when (this) {
-                is Degrees -> toRadians()
-                is Radians -> this
-            }.value
-
-    /**
-     * Returns a normalized angle, ensuring the value is within [0, 360) degrees for degrees or [0,
-     * 2π) radians for radians.
-     *
-     * For negative values, the result is wrapped into the positive range.
-     */
-    public val normalized: Angle
-        get() =
-            when (this) {
-                is Degrees ->
-                    Degrees(value % 360).let { if (it.value < 0) Degrees(it.value + 360) else it }
-                is Radians ->
-                    Radians(value % (2 * PI)).let {
-                        if (it.value < 0) Radians(it.value + 2 * PI) else it
-                    }
-            }
-
-    /** Returns the sine of the angle in radians. */
+    /** Returns the sine of this angle. */
     public val sin: Double
         inline get() = sin(radians)
 
-    /** Returns the cosine of the angle in radians. */
+    /** Returns the cosine of this angle. */
     public val cos: Double
         inline get() = cos(radians)
 
-    /** Returns the tangent of the angle in radians. */
+    /** Returns the tangent of this angle. */
     public val tan: Double
         inline get() = tan(radians)
 
+    /**
+     * Wraps the angle into one positive turn.
+     *
+     * @return the equivalent angle from zero inclusive to one turn exclusive
+     */
+    public fun normalized(): Angle = Angle(wrapTurn(radians))
+
+    /**
+     * Measures a turn in the positive angular direction.
+     *
+     * @param other the destination angle
+     * @return the turn from zero inclusive to one turn exclusive
+     */
+    public fun positiveDistanceTo(other: Angle): Angle =
+        Angle(wrapTurn(other.normalized().radians - normalized().radians))
+
+    /**
+     * Measures the shortest signed turn between two directions.
+     *
+     * @param other the destination angle
+     * @return the signed turn, with a positive half turn for opposite directions
+     */
+    public fun shortestTurnTo(other: Angle): Angle {
+        val positive = positiveDistanceTo(other).radians
+        return Angle(if (positive > PI) positive - FullTurnRadians else positive)
+    }
+
+    /**
+     * Adds an angular measurement.
+     *
+     * @param other the angle to add
+     * @return the sum in radians
+     * @throws IllegalArgumentException if the result is non-finite
+     */
+    public operator fun plus(other: Angle): Angle = fromRadians(radians + other.radians)
+
+    /**
+     * Subtracts an angular measurement.
+     *
+     * @param other the angle to subtract
+     * @return the difference in radians
+     * @throws IllegalArgumentException if the result is non-finite
+     */
+    public operator fun minus(other: Angle): Angle = fromRadians(radians - other.radians)
+
+    /**
+     * Reverses the sign of this angle.
+     *
+     * @return the negated angular measurement
+     */
+    public operator fun unaryMinus(): Angle = fromRadians(-radians)
+
+    /**
+     * Scales the angular measurement.
+     *
+     * @param factor the scale converted to double precision
+     * @return the scaled angle
+     * @throws IllegalArgumentException if the result is non-finite
+     */
+    public operator fun times(factor: Number): Angle = fromRadians(radians * factor.toDouble())
+
+    /**
+     * Divides the angle by a scalar.
+     *
+     * @param divisor the divisor converted to double precision
+     * @return the scaled angle
+     * @throws IllegalArgumentException if the result is non-finite
+     */
+    public operator fun div(divisor: Number): Angle = fromRadians(radians / divisor.toDouble())
+
+    /**
+     * Divides two angles in their common radian representation.
+     *
+     * @param divisor the angular divisor
+     * @return the scalar ratio using floating-point division
+     */
+    public operator fun div(divisor: Angle): Double = radians / divisor.radians
+
+    /**
+     * Computes the signed angular remainder.
+     *
+     * @param divisor the angular divisor
+     * @return the remainder of the two radian values
+     * @throws IllegalArgumentException if the result is non-finite
+     */
+    public operator fun rem(divisor: Angle): Angle = fromRadians(radians % divisor.radians)
+
+    /**
+     * Compares signed angular measurements.
+     *
+     * @param other the angle to compare with
+     * @return a negative value, zero, or a positive value according to radian order
+     */
+    public override fun compareTo(other: Angle): Int = radians.compareTo(other.radians)
+
+    /** Formats the signed angle in degrees with a degree symbol. */
+    public override fun toString(): String = "${degrees}°"
+
     public companion object {
-        /** Represents an angle of 0 degrees. */
-        public val ZERO: Angle = fromDegrees(0)
+        /** Represents an angle of zero radians. */
+        public val Zero: Angle = Angle(0.0)
+        /** Represents a positive quarter turn. */
+        public val QuarterTurn: Angle = Angle(PI / 2.0)
+        /** Represents a positive half turn. */
+        public val HalfTurn: Angle = Angle(PI)
+        /** Represents a complete positive turn. */
+        public val FullTurn: Angle = Angle(FullTurnRadians)
 
-        /** Creates an [Angle] from a value in degrees. */
-        public fun fromDegrees(value: Number): Angle = Degrees(value)
+        /**
+         * Creates an angle from degrees.
+         *
+         * @param value a finite signed measurement in degrees
+         * @return the angle with any complete turns preserved
+         * @throws IllegalArgumentException if the converted value is non-finite
+         */
+        public fun fromDegrees(value: Number): Angle = fromDegrees(value.toDouble())
 
-        /** Creates an [Angle] from a value in radians. */
-        public fun fromRadians(value: Number): Angle = Radians(value)
-    }
+        /**
+         * Creates an angle from degrees.
+         *
+         * @param value a finite signed measurement in degrees
+         * @return the angle with any complete turns preserved
+         * @throws IllegalArgumentException if the converted value is non-finite
+         */
+        public fun fromDegrees(value: Double): Angle = fromRadians(value * (PI / 180.0))
 
-    /** Adds another angle to this angle. */
-    public operator fun plus(other: Angle): Angle {
-        return when (this) {
-            is Degrees ->
-                when (other) {
-                    is Degrees -> Degrees(this.value + other.value)
-                    is Radians -> Degrees(this.value + other.toDegrees().value)
-                }
+        /**
+         * Creates an angle from radians.
+         *
+         * @param value a finite signed measurement in radians
+         * @return the angle with any complete turns preserved
+         * @throws IllegalArgumentException if the converted value is non-finite
+         */
+        public fun fromRadians(value: Number): Angle = fromRadians(value.toDouble())
 
-            is Radians ->
-                when (other) {
-                    is Degrees -> Radians(this.value + other.toRadians().value)
-                    is Radians -> Radians(this.value + other.value)
-                }
-        }
-    }
-
-    /** Subtracts another angle from this angle. */
-    public operator fun minus(other: Angle): Angle {
-        return when (this) {
-            is Degrees ->
-                when (other) {
-                    is Degrees -> Degrees(this.value - other.value)
-                    is Radians -> Degrees(this.value - other.toDegrees().value)
-                }
-
-            is Radians ->
-                when (other) {
-                    is Degrees -> Radians(this.value - other.toRadians().value)
-                    is Radians -> Radians(this.value - other.value)
-                }
-        }
-    }
-
-    /** Multiplies this angle by a factor. */
-    public operator fun times(factor: Number): Angle {
-        return when (this) {
-            is Degrees -> Degrees(this.value * factor.toDouble())
-            is Radians -> Radians(this.value * factor.toDouble())
-        }
-    }
-
-    /** Divides this angle by another angle, returning the ratio of their values. */
-    public operator fun div(divisor: Angle): Double {
-        return when (this) {
-            is Degrees ->
-                when (divisor) {
-                    is Degrees -> this.value / divisor.value
-                    is Radians -> this.value / divisor.toDegrees().value
-                }
-
-            is Radians ->
-                when (divisor) {
-                    is Degrees -> this.value / divisor.toRadians().value
-                    is Radians -> this.value / divisor.value
-                }
-        }
-    }
-
-    /** Divides this angle by a number, returning a new angle. */
-    public operator fun div(divisor: Number): Angle {
-        return when (this) {
-            is Degrees -> Degrees(this.value / divisor.toDouble())
-            is Radians -> Radians(this.value / divisor.toDouble())
-        }
-    }
-
-    /** Calculates the remainder of this angle when divided by another angle. */
-    public operator fun rem(other: Angle): Angle {
-        return when (this) {
-            is Degrees ->
-                when (other) {
-                    is Degrees -> Degrees(this.value % other.value)
-                    is Radians -> Degrees(this.value % other.toDegrees().value)
-                }
-
-            is Radians ->
-                when (other) {
-                    is Degrees -> Radians(this.value % other.toRadians().value)
-                    is Radians -> Radians(this.value % other.value)
-                }
-        }
-    }
-
-    /** Returns the negation of this angle. */
-    public operator fun unaryMinus(): Angle {
-        return when (this) {
-            is Degrees -> Degrees(-this.value)
-            is Radians -> Radians(-this.value)
-        }
-    }
-
-    /** Compares this angle with another angle. */
-    public override operator fun compareTo(other: Angle): Int {
-        val epsilon = 1e-10
-        val diff =
-            when (this) {
-                is Degrees ->
-                    when (other) {
-                        is Degrees -> this.value - other.value
-                        is Radians -> this.value - other.toDegrees().value
-                    }
-
-                is Radians ->
-                    when (other) {
-                        is Degrees -> this.value - other.toRadians().value
-                        is Radians -> this.value - other.value
-                    }
-            }
-        return when {
-            abs(diff) < epsilon -> 0
-            diff > 0 -> 1
-            else -> -1
-        }
-    }
-
-    /** Returns a string representation of the angle. */
-    public override fun toString(): String {
-        return when (this) {
-            is Degrees -> "$value°"
-            is Radians -> "${toDegrees()}°"
+        /**
+         * Creates an angle from radians.
+         *
+         * @param radians a finite signed measurement in radians
+         * @return the angle with any complete turns preserved
+         * @throws IllegalArgumentException if the converted value is non-finite
+         */
+        public fun fromRadians(radians: Double): Angle {
+            require(radians.isFinite()) { "Angle must be finite" }
+            return Angle(if (radians == 0.0) 0.0 else radians)
         }
     }
 }
 
-/** Converts a [Number] to an [Angle] in degrees. */
-public val Number.degrees: Angle
+internal const val FullTurnRadians: Double = 2.0 * PI
+
+private fun wrapTurn(radians: Double): Double {
+    val remainder = radians % FullTurnRadians
+    if (remainder == 0.0) return 0.0
+    val wrapped = if (remainder < 0.0) remainder + FullTurnRadians else remainder
+    return if (wrapped == FullTurnRadians) 0.0 else wrapped
+}
+
+/**
+ * Interprets this finite number as an angle in degrees.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Double.degrees: Angle
     inline get() = Angle.fromDegrees(this)
 
-/** Converts a [Number] to an [Angle] in radians. */
-public val Number.radians: Angle
+/**
+ * Interprets this finite number as an angle in degrees.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Float.degrees: Angle
+    inline get() = Angle.fromDegrees(toDouble())
+
+/**
+ * Interprets this finite number as an angle in degrees.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Int.degrees: Angle
+    inline get() = Angle.fromDegrees(toDouble())
+
+/**
+ * Interprets this finite number as an angle in degrees.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Number.degrees: Angle
+    inline get() = Angle.fromDegrees(toDouble())
+
+/**
+ * Interprets this finite number as an angle in radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Double.radians: Angle
     inline get() = Angle.fromRadians(this)
 
-/** Converts a [Number] to an [Angle] in radians, using the value as a multiple of π. */
+/**
+ * Interprets this finite number as an angle in radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Float.radians: Angle
+    inline get() = Angle.fromRadians(toDouble())
+
+/**
+ * Interprets this finite number as an angle in radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Int.radians: Angle
+    inline get() = Angle.fromRadians(toDouble())
+
+/**
+ * Interprets this finite number as an angle in radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Number.radians: Angle
+    inline get() = Angle.fromRadians(toDouble())
+
+/**
+ * Interprets this finite number as an angle in multiples of π radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Double.piRadians: Angle
+    inline get() = Angle.fromRadians(this * PI)
+
+/**
+ * Interprets this finite number as an angle in multiples of π radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Float.piRadians: Angle
+    inline get() = Angle.fromRadians(toDouble() * PI)
+
+/**
+ * Interprets this finite number as an angle in multiples of π radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
+public val Int.piRadians: Angle
+    inline get() = Angle.fromRadians(toDouble() * PI)
+
+/**
+ * Interprets this finite number as an angle in multiples of π radians.
+ *
+ * @throws IllegalArgumentException if conversion produces a non-finite angle
+ */
 public val Number.piRadians: Angle
     inline get() = Angle.fromRadians(toDouble() * PI)
 
-/** Multiplies an [Angle] by a [Number], returning a new [Angle]. */
-public operator fun Number.times(angle: Angle): Angle = angle * this
-
-/** Calculates the arcsine of a [Number] and returns an [Angle] in radians. */
-public val Number.asin: Angle
-    inline get() = asin(toDouble()).radians
-
-/** Calculates the arccosine of a [Number] and returns an [Angle] in radians. */
-public val Number.acos: Angle
-    inline get() = acos(toDouble()).radians
-
-/** Calculates the arctangent of a [Number] and returns an [Angle] in radians. */
-public val Number.atan: Angle
-    inline get() = atan(toDouble()).radians
-
 /**
- * Calculates the arctangent of the quotient of two [Number] values and returns an [Angle] in
- * radians.
+ * Scales an angle by this number.
+ *
+ * @param angle the angle to scale
+ * @return the scaled angular measurement
+ * @throws IllegalArgumentException if the result is non-finite
  */
-public fun atan2(y: Number, x: Number): Angle =
-    kotlin.math.atan2(y.toDouble(), x.toDouble()).radians
+public operator fun Number.times(angle: Angle): Angle = angle * this

@@ -2,7 +2,7 @@
 
 ![Maven Central Version](https://img.shields.io/maven-central/v/top.ltfan.math/math)
 
-A Kotlin multiplatform library for mathematical operations and utilities.
+A Kotlin Multiplatform library for mathematical operations and utilities.
 
 ## Getting Started
 
@@ -21,7 +21,7 @@ Or if you are using Gradle Version Catalogs, add the following to your `gradle/l
 ltmath = "<version>"
 
 [libraries]
-ltmath = { module = "top.ltfan.math:math", version.ref = "math" }
+ltmath = { module = "top.ltfan.math:math", version.ref = "ltmath" }
 ```
 
 Make sure your `settings.gradle.kts` includes the repository:
@@ -36,39 +36,53 @@ dependencyResolutionManagement {
 
 ## Features
 
-### Angle
+### Angles and circular responses
 
-Represents an angle in degrees or radians, providing conversion, normalization, and arithmetic operations.
-
-Here's a quick example of how to use the `Angle` class:
-
-```kotlin
-// Basic usage of the Angle class
-
-val a = 180.degrees
-val b = Angle.fromRadians(PI)
-val c = 1.piRadians
-```
+`Angle` is a finite angular measurement backed by double-precision radians. Its
+arithmetic retains complete turns. `normalized()` maps an angle to a direction
+in the half-open interval from zero to one turn.
 
 ```kotlin
-// Angle operations
+val rotation = 450.degrees
+val direction = rotation.normalized()
+val arc = AngleArc.positiveBetween(350.degrees, 10.degrees)
+val halfway = arc.progressAt(Angle.Zero)
 
-val sum = a + b // Adds two angles, result in the type of the first operand (Degrees)
-val normalized = sum.normalized // Normalizes the angle to the range [0, 360) for degrees or [0, 2π) for radians
-
-val radians = a.radians // Converts degrees to radians, resulting in a `Double`
-val degrees = b.degrees // Converts radians to degrees, resulting in a `Double`
-val value = c.radians // Gets the value in radians, which is a `Double`
+val profile = AngularProfile(
+    listOf(AngularResponse(arc, from = 0f, to = 1f, curve = UnitCurve.Linear)),
+)
+val response = profile.evaluate(Angle.Zero)
 ```
+
+Use a signed sweep to represent clockwise or counterclockwise traversal in your
+coordinate convention. Equal endpoints in `positiveBetween` form a point. Use
+`AngleArc.Full` or an explicit full-turn sweep for a complete circle.
+
+### Curves and planar geometry
+
+`CubicBezier` models a planar curve with arbitrary finite control points. Evaluate
+its position or derivative by parameter, or emit line segments with `flatten`.
+For a response in the unit interval, call `asUnitCurve()` on the geometry. The
+response evaluates y at the requested x and retains the original control points.
 
 ```kotlin
-// Trigonometric functions. Shortcuts of `kotlin.math` functions for `Angle` type.
+val geometry = CubicBezier.unit(0.2, 0.1, 0.8, 0.9)
+val response = geometry.asUnitCurve()
+val value = response.transform(0.35)
 
-val sineValue = a.sin // Computes the sine of the angle, resulting in a `Double`
-
-val angleFromAtan2 =
-    atan2(1.0, 1.0) // Computes the angle from the arctangent of two values, resulting in an `Angle.Radians`
+val quadratic = UnitCurve { x -> x.coerceIn(0.0, 1.0).let { it * it } }
 ```
+
+`UnitCurve` accepts caller-defined responses and exposes `Float` and `Double`
+evaluation. Built-in Bézier responses also expose slopes, local extrema and an
+optional tolerance for the inversion bracket.
+
+`smoothstep` supplies the cubic Hermite transition. Planar operations include
+point interpolation, overflow-safe range interpolation, circular evaluation, segment distances,
+cubic and conic subdivision, and signed distance fields for circles and
+polygon boundaries. Color math includes extended-sRGB transfer functions and
+column-major 3×3 matrix-vector multiplication. Range interpolation supports
+full-width signed integer domains and finite floating-point endpoints.
 
 ## Platforms
 
